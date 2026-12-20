@@ -1,0 +1,30 @@
+{
+  "manifest_version": 2,
+  "name": "KLART Dag · Thunderbird",
+  "version": "1.0",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "klart-light@themes.invalid"
+    }
+  },
+  "theme": {
+    "colors": {
+      "frame": "#edf0f1",
+      "tab_background_text": "#52616b",
+      "tab_selected": "#ffffff",
+      "tab_text": "#202a30",
+      "toolbar": "#f6f8f8",
+      "toolbar_text": "#202a30",
+      "toolbar_field": "#ffffff",
+      "toolbar_field_text": "#202a30",
+      "popup": "#ffffff",
+      "popup_text": "#202a30",
+      "sidebar": "#f6f8f8",
+      "sidebar_text": "#202a30",
+      "icons": "#274e5b",
+      "tab_line": "#376472",
+      "highlight": "#dfeaed",
+      "highlight_text": "#202a30"
+    }
+  }
+}

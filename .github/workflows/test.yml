@@ -1,0 +1,25 @@
+name: Debian 13
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    container: debian:trixie
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          apt-get update
+          apt-get install -y --no-install-recommends python3 python3-gi gir1.2-gtk-3.0 xvfb xauth fonts-inter fonts-jetbrains-mono desktop-file-utils
+          ./build.sh
+          desktop-file-validate store/klart-store.desktop
+          /usr/bin/python3 -B -m unittest discover -s tests -v
+          xvfb-run -a /usr/bin/python3 -B tests/gui.py
+          apt-get -s install ./dist/*.deb
+          apt-get -s --no-remove install zathura zathura-pdf-poppler galculator xarchiver zip unzip lxtask gnome-disk-utility flatpak xdg-desktop-portal-gtk thunderbird thunderbird-l10n-sv-se keepassxc-full gimp audacity git
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: klart-store
+          path: dist/

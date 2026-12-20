@@ -1,0 +1,27 @@
+{
+  "name": "klart-editor",
+  "displayName": "KLART Dag och Natt",
+  "description": "Två färgteman för KLART OS",
+  "version": "0.1.0",
+  "publisher": "klart",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Themes"
+  ],
+  "contributes": {
+    "themes": [
+      {
+        "label": "KLART Dag",
+        "uiTheme": "vs",
+        "path": "./light.json"
+      },
+      {
+        "label": "KLART Natt",
+        "uiTheme": "vs-dark",
+        "path": "./dark.json"
+      }
+    ]
+  }
+}

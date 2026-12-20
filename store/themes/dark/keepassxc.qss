@@ -1,0 +1,7 @@
+QWidget { color:#ecf0f1; background:#1c2226; font-family:Inter; font-size:10pt; }
+QMenuBar, QToolBar, QStatusBar, QHeaderView::section {background:#222b30; padding:5px; border:0;}
+QAbstractItemView, QLineEdit, QComboBox, QTextEdit {border:1px solid #384349; selection-background-color:#344a52; selection-color:#ecf0f1; padding:4px;}
+QPushButton, QTabBar::tab {background:#182025;color:#ecf0f1;border:1px solid #384349;padding:6px 12px;}
+QPushButton:hover, QTabBar::tab:selected, QMenu::item:selected {background:#344a52;color:#b9dbe4;}
+QPushButton:focus,QLineEdit:focus {border:1px solid #b9dbe4;}
+QWidget:disabled {color:#a6b3b8;}

@@ -1,0 +1,30 @@
+{
+  "manifest_version": 2,
+  "name": "KLART Natt · Thunderbird",
+  "version": "1.0",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "klart-dark@themes.invalid"
+    }
+  },
+  "theme": {
+    "colors": {
+      "frame": "#182025",
+      "tab_background_text": "#b3c0c6",
+      "tab_selected": "#1c2226",
+      "tab_text": "#ecf0f1",
+      "toolbar": "#222b30",
+      "toolbar_text": "#ecf0f1",
+      "toolbar_field": "#1c2226",
+      "toolbar_field_text": "#ecf0f1",
+      "popup": "#1c2226",
+      "popup_text": "#ecf0f1",
+      "sidebar": "#222b30",
+      "sidebar_text": "#ecf0f1",
+      "icons": "#b9dbe4",
+      "tab_line": "#97c5d1",
+      "highlight": "#344a52",
+      "highlight_text": "#ecf0f1"
+    }
+  }
+}
