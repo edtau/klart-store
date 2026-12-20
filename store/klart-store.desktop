@@ -2,7 +2,7 @@
 Type=Application
 Name=KLART Programbutik
 GenericName=Programbutik
-Comment=Hämta och öppna program med KLART-tema
+Comment=Hämta, öppna och avinstallera program med KLART-tema
 Exec=klart-store
 Terminal=false
 Categories=Settings;PackageManager;

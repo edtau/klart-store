@@ -88,20 +88,6 @@ def available(a):
             return False
     return True
 
-def steps(a, deb=None):
-    if a.key=='studio':
-        return []
-    pkgs=list(a.packages)
-    if a.key=='codium':
-        if not deb or not Path(deb).is_absolute():
-            raise ValueError('Saknar verifierad paketfil.')
-        pkgs=[str(deb)]
-    commands=[['sudo','/usr/bin/apt-get','update'],
-              ['sudo','/usr/bin/apt-get','--no-remove','install',*pkgs]]
-    if a.key=='backup':
-        commands.append(['flatpak','install','--user','--from',FLATREF])
-    return commands
-
 def fetch_codium(path):
     digest=hashlib.sha256()
     with urllib.request.urlopen(URL,timeout=90) as response,path.open('xb') as f:
@@ -114,19 +100,6 @@ def fetch_codium(path):
     if digest.hexdigest()!=SHA:
         raise ValueError('Fel kontrollsumma för VSCodium. Installationen har stoppats.')
     print('\nKontrollsumman stämmer.')
-
-def install(a):
-    if not a.packages:
-        raise ValueError('AI-studion ingår. Installera Ollama från KLART OS.')
-    with tempfile.TemporaryDirectory(prefix='klart-store-') as temp:
-        path=Path(temp)/'codium.deb'
-        if a.key=='codium':
-            fetch_codium(path)
-        for args in steps(a,path):
-            sp.run(args,check=True)
-    if not available(a):
-        raise RuntimeError('Installationen kunde inte bekräftas.')
-    print(a.name,'är installerat. Öppna via Programbutiken för KLART-temat.')
 
 def owned(path, text, previous):
     """Only update a generated file or create a missing one."""

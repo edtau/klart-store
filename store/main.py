@@ -4,7 +4,8 @@ import subprocess as sp
 import sys
 import threading
 from core import (APPS, BY_ID, MAIN, PAL, PYTHON, THEMES, VERSION, available,
-                  install, launch, pika_theme, select)
+                  launch, pika_theme, select)
+import manage
 import gi
 gi.require_version('Gtk','3.0')
 gi.require_version('Gdk','3.0')
@@ -140,6 +141,7 @@ class Store(Gtk.Window):
         actions = add(self.detail, box(False, 8))
         self.title = add(actions, label('', 'name'), True)
         self.pin = add(actions, button('Spara', self.toggle_saved, 'subtle'))
+        self.remove = add(actions, button('Avinstallera', self.remove_clicked, 'subtle'))
         self.pin.set_tooltip_text('Lägg till eller ta bort från Sparade  ·  Ctrl + D')
         self.action = add(actions, button('Installera', self.execute, 'primary'))
         self.info = add(self.detail, label('', 'muted', True))
@@ -153,6 +155,8 @@ class Store(Gtk.Window):
         self.connect('size-allocate', self.size_changed)
         self.resize_pending = False
         self.connect('destroy', self.teardown)
+        self.transaction = False
+        self.connect('delete-event', lambda *_: self.transaction)
         self.show_all()
         self.reflow(self, self.get_allocation(), force=True)
         self.category(self.group)
@@ -302,6 +306,7 @@ class Store(Gtk.Window):
         self.action.set_sensitive(not value and bool(self.current and
             (self.current.packages or self.current.key in self.ready)))
         self.extra.set_sensitive(not value)
+        self.remove.set_sensitive(not value)
 
     def narrow_group(self, widget):
         name = widget.get_active_text()
@@ -372,7 +377,11 @@ class Store(Gtk.Window):
         self.extra.set_visible(bool(a and a.key in ('mail','backup')))
         self.extra.set_label('Visa temafiler' if a and a.key=='mail' else 'Använd tema')
         self.pin.set_visible(bool(a))
-        self.pin.set_label('Ta bort från sparade' if a and a.key in self.options.saved else 'Spara')
+        self.remove.set_visible(bool(a and a.key in self.ready and a.key!='studio'))
+        saved = a and a.key in self.options.saved
+        self.pin.set_label('Sparad' if saved else 'Spara')
+        ctx = self.pin.get_style_context()
+        (ctx.add_class if saved else ctx.remove_class)('saved')
         self.action.set_visible(bool(a and (a.packages or a.key in self.ready)))
         self.action.set_sensitive(bool(a and not self.busy and (a.packages or a.key in self.ready)))
         self.title.set_text(a.name if a else 'Inga träffar')
@@ -409,6 +418,73 @@ class Store(Gtk.Window):
         except (OSError,ValueError) as exc:
             self.status.set_text(str(exc))
 
+    def remove_clicked(self):
+        app = self.current
+        if self.busy or not app or app.key not in self.ready or app.key=='studio':
+            return
+        self.lock(True,'Kontrollerar beroenden …')
+        def ready(removal,error):
+            if not self.alive:
+                return
+            self.lock(False,error or '')
+            if error or self.current != app:
+                return
+            self.confirm_removal(app,removal)
+        async_call(lambda: manage.preview(app),ready)
+
+    def confirm_removal(self,app,removal):
+        flat = app.key=='backup'
+        dlg = Gtk.MessageDialog(transient_for=self,modal=True,buttons=Gtk.ButtonsType.NONE,
+                                text='Avinstallera '+app.name+'?')
+        dlg.set_default_size(488,-1)
+        scope = ('Bara ditt konto påverkas. Flatpak och dina säkerhetskopior finns kvar.'
+                 if flat else 'Programmet och paketens systeminställningar tas bort för alla användare.')
+        dlg.format_secondary_text(scope+' Stäng programmet först. Dina dokument och egna profiler sparas.')
+        body = dlg.get_message_area()
+        paths = [str(base/rel) for base,rel,*_ in removal.caches+removal.generated]
+        option = Gtk.CheckButton.new_with_label('Rensa även cache och oförändrade KLART-filer')
+        if paths:
+            option.set_active(True)
+            add(body,option)
+        n = len(removal.targets)
+        details = Gtk.Expander(label='Visa vad som tas bort')
+        items = ['Pika Backup · Flatpak' if flat else str(n)+' paket',*removal.targets]
+        if paths:
+            items.extend(['','Vid vald rensning',*paths])
+        listing = label('\n'.join(items),'muted',True)
+        listing.set_selectable(True)
+        listing.set_line_wrap_mode(2)
+        listing.set_margin_top(6)
+        scroll = Gtk.ScrolledWindow()
+        scroll.set_policy(Gtk.PolicyType.NEVER,Gtk.PolicyType.AUTOMATIC)
+        scroll.set_min_content_height(min(155,24*len(items)))
+        scroll.add(listing)
+        details.add(scroll)
+        add(body,details)
+        dlg.add_button('Avbryt',Gtk.ResponseType.CANCEL)
+        confirm = dlg.add_button('Avinstallera',Gtk.ResponseType.OK)
+        tag(confirm,'destructive')
+        dlg.set_default_response(Gtk.ResponseType.CANCEL)
+        dlg.show_all()
+        result = dlg.run()
+        cleanup = option.get_active()
+        dlg.destroy()
+        if result==Gtk.ResponseType.OK:
+            self.transact(app,removal,cleanup)
+
+    def transact(self,app,removal=None,cleanup=False):
+        self.transaction=True
+        self.lock(True,('Avinstallerar ' if removal else 'Installerar ')+app.name+' …')
+        def done(skipped,error):
+            self.transaction=False
+            self.busy=False
+            if self.alive:
+                message = error or ('Avinstallerat · ' if removal else 'Installerat · ')+app.name
+                if skipped:
+                    message += ' · Kunde inte rensa '+', '.join(skipped)
+                self.scan(message)
+        async_call(lambda: manage.uninstall(app,removal,cleanup) if removal else manage.install(app),done)
+
     def execute(self):
         a=self.current
         if not a or self.busy:
@@ -420,11 +496,12 @@ class Store(Gtk.Window):
             return
         if not a.packages:
             return
-        text='Paketlistorna uppdateras. Granska beroenden och utrymme i terminalen innan du godkänner.'
+        text='Butiken installerar de här paketen med nödvändiga beroenden för alla användare. '
+        text+=', '.join(a.packages)+'.'
         if a.key=='codium':
             text+=' VSCodium hämtas från GitHub och kontrolleras med SHA-256. Uppdateras separat.'
         if a.key=='backup':
-            text+=' Flatpak kan lägga till Flathub för ditt konto och hämta en separat körmiljö.'
+            text+=' Pika Backup hämtas från Flathub för ditt konto. Flatpak kan lägga till en källa och körmiljö.'
         dlg=Gtk.MessageDialog(transient_for=self,modal=True,buttons=Gtk.ButtonsType.NONE,text='Installera '+a.name+'?')
         dlg.format_secondary_text(text)
         dlg.add_button('Avbryt',Gtk.ResponseType.CANCEL)
@@ -434,12 +511,7 @@ class Store(Gtk.Window):
         dlg.destroy()
         if answer!=Gtk.ResponseType.OK:
             return
-        self.lock(True,'Slutför installationen i terminalen och stäng sedan terminalfönstret.')
-        def done(_,error):
-            self.busy=False
-            if self.alive:
-                self.scan(error or "", installed=a)
-        async_call(lambda:sp.run(['foot','--hold',PYTHON,'-B',MAIN,'--install',a.key],check=True),done)
+        self.transact(a)
 
 def main():
     parser=argparse.ArgumentParser(description='KLART Programbutik')
@@ -453,7 +525,7 @@ def main():
         for a in APPS:
             print(a.key,a.name,a.source,sep='\t')
     elif args.install:
-        install(BY_ID[args.install])
+        manage.install(BY_ID[args.install])
     elif args.open:
         launch(BY_ID[args.open],Options().effective(read(DESKTOP), args.theme))
     else:

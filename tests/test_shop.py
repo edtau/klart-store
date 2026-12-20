@@ -2,7 +2,7 @@ import os,sys,unittest,tempfile,zipfile,json,hashlib
 from pathlib import Path
 from unittest.mock import patch
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'store'))
-import core,main,studio
+import core,main,studio,manage
 from core import BY_ID,THEMES,APPS
 
 class Tests(unittest.TestCase):
@@ -17,17 +17,6 @@ class Tests(unittest.TestCase):
             self.assertEqual(core.current_mode({},t),mode)
         self.assertEqual(core.current_mode({'appearance':'light'},'23:00'),'light')
         self.assertEqual(core.current_mode({'light_from':'20:00','dark_from':'09:00'},'05:30'),'light')
-    def test_plans(self):
-        for a in APPS:
-            steps=core.steps(a,'/tmp/codium.deb')
-            if a.key=='studio':
-                self.assertEqual(steps,[])
-                continue
-            self.assertIn('--no-remove',steps[1])
-            self.assertNotIn('-y',steps[1])
-            self.assertEqual(steps[0],['sudo','/usr/bin/apt-get','update'])
-        self.assertEqual(core.steps(BY_ID['backup'])[-1][0:3],['flatpak','install','--user'])
-        self.assertRaises(ValueError,core.steps,BY_ID['codium'])
     def test_swedish(self):
         for mode in core.PAL:
             settings=json.loads(core.settings(mode))
@@ -35,11 +24,11 @@ class Tests(unittest.TestCase):
             self.assertNotIn('editor.unicodeHighlight.invisibleCharacters',settings)
     def test_hash_rejection(self):
         import io
-        with patch.object(core.urllib.request,'urlopen') as get,patch.object(core.sp,'run') as run:
+        with tempfile.TemporaryDirectory() as tmp,patch.object(core.urllib.request,'urlopen') as get,patch.object(core.sp,'run') as run:
             stream=io.BytesIO(b'invalid')
             stream.geturl=lambda:core.URL
             get.return_value=stream
-            self.assertRaises(ValueError,core.install,BY_ID['codium'])
+            self.assertRaises(ValueError,core.fetch_codium,Path(tmp)/'codium.deb')
             run.assert_not_called()
     def test_themes(self):
         for mode,c in core.PAL.items():

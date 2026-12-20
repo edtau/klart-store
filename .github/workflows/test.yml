@@ -36,6 +36,8 @@ jobs:
           cat /tmp/storetest/wayland.log
           test -f /tmp/storetest/wayland-ok
           cp /tmp/storetest/wayland.png dist/
+      - name: Installera och avinstallera Zathura och Galculator
+        run: sh tests/cycle.sh
       - name: Kontrollera programmens Debianpaket
         run: |
           apt-get -y --no-install-recommends --no-remove install zathura zathura-pdf-poppler galculator xarchiver zip unzip lxtask gnome-disk-utility flatpak xdg-desktop-portal-gtk thunderbird thunderbird-l10n-sv-se keepassxc-full gimp audacity git

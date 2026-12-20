@@ -33,3 +33,7 @@ selection {{background:{sel};color:{ink};}}
 scrollbar, scrollbar trough {{background:transparent;border:0;}}
 scrollbar slider {{background:{dim};min-width:5px;border-radius:4px;}}
 separator {{background:{edge};min-height:1px;}}
+button.subtle.saved {{background:{pick};}}
+button.destructive {{border-color:{danger};}}
+button.destructive:hover {{background:{danger};}}
+button.destructive:hover label {{color:white;}}

@@ -40,6 +40,30 @@ win=Store('light')
 shot(win,'dag')
 assert not win.busy and win.surface.image
 assert len(win.rows.get_children())==13
+from manage import Removal
+win.ready={'calc'}
+win.category('Installerade')
+pump()
+assert win.remove.get_visible()
+shot(win,'installerade')
+def capture_dialog():
+    for dlg in Gtk.Window.list_toplevels():
+        if isinstance(dlg,Gtk.MessageDialog):
+            assert dlg.get_default_widget()==dlg.get_widget_for_response(Gtk.ResponseType.CANCEL)
+            shot(dlg,'avinstallera')
+            dlg.response(Gtk.ResponseType.CANCEL)
+            return False
+    return True
+with patch('main.manage.preview',return_value=Removal(('galculator',),(),())), patch('main.manage.uninstall') as delete:
+    GLib.timeout_add(350,capture_dialog)
+    win.remove.clicked()
+    pump(.8)
+    assert not delete.called and not win.busy
+win.ready={'studio'}
+win.category('Installerade')
+assert not win.remove.get_visible()
+win.ready=set()
+win.category('Alla program')
 win.search.set_text('VS KOD')
 pump()
 assert win.current==BY_ID['codium']
