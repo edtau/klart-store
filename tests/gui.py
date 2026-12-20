@@ -48,6 +48,7 @@ assert 'codium' in Options().saved
 win.search.set_text('xylophone')
 pump()
 assert win.current is None and not win.action.get_sensitive()
+assert win.empty.get_mapped() and not win.detail.get_visible()
 win.search.set_text('')
 win.category('Sparade')
 assert len(win.rows.get_children())==1
@@ -90,11 +91,24 @@ win.resize(620,560)
 pump(.6)
 shot(win,'smal')
 assert win.compact and win.categories.get_visible() and not win.rail.get_visible()
+def check_layout(*items):
+    previous=0
+    for item in items:
+        bounds=item.get_allocation()
+        print(bounds.x,bounds.width,flush=True)
+        assert bounds.width > 40 and bounds.x >= previous
+        previous=bounds.x+bounds.width
+    assert previous <= win.get_allocated_width()
+check_layout(win.categories,win.search,win.small_look)
 win.categories.set_active(4)
 assert win.group=='Kontor'
 win.appearance(win.small_look)
 win.material.set_active(0)
 win.pop.popdown()
+win.resize(968,680)
+pump(.6)
+assert not win.compact and win.rail.get_mapped()
+check_layout(win.heading,win.search,win.hint)
 win.destroy()
 s=Studio('dark',load=False)
 shot(s,'studio')

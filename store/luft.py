@@ -97,13 +97,15 @@ class Surface(Gtk.Box):
     """Opaque backing and translucent internal layers. No animation or frame timer."""
     def __init__(self, mode, material, desktop):
         super().__init__(orientation=Gtk.Orientation.VERTICAL)
-        self.image = self.ref = None
+        self.mode = self.material = self.image = self.ref = None
         self.update_surface(mode, material, desktop)
 
     def update_surface(self, mode, material, desktop):
+        ref = None if material == 'solid' else source(desktop)
+        if (mode, material, ref) == (self.mode, self.material, self.ref):
+            return
         self.mode = mode
         self.material = material
-        ref = None if material == 'solid' else source(desktop)
         if ref != self.ref:
             self.ref = ref
             self.image = sample(ref[0]) if ref else None
@@ -138,7 +140,7 @@ def style(mode, material='luft'):
     light = mode == 'light'
     pal.update(
         ink='#192b34' if light else '#f0f5f6',
-        muted='#364e5a' if light else '#d3e2e8',
+        muted='#324653' if light else '#d3e2e8',
         mark='#244e5e' if light else '#c2e8f0',
         edge='rgba(33,63,76,0.15)' if light else 'rgba(217,239,247,0.19)',
         rail='rgba(238,246,249,0.20)' if light else 'rgba(8,21,30,0.22)',

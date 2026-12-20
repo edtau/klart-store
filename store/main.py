@@ -149,7 +149,8 @@ class Store(Gtk.Window):
         self.status = add(self.detail, label('', 'small', True))
         self.status.set_no_show_all(True)
         self.connect('key-press-event', self.key)
-        self.connect('size-allocate', self.reflow)
+        self.connect('size-allocate', self.size_changed)
+        self.resize_pending = False
         self.connect('destroy', self.teardown)
         self.show_all()
         self.reflow(self, self.get_allocation(), force=True)
@@ -162,6 +163,18 @@ class Store(Gtk.Window):
         if hasattr(self, 'timer'):
             GLib.source_remove(self.timer)
         Gtk.StyleContext.remove_provider_for_screen(self.get_screen(), self.css)
+
+    def size_changed(self, _widget, area):
+        # GTK drops resize requests while allocating children.
+        if (area.width < 790) != self.compact and not self.resize_pending:
+            self.resize_pending = True
+            GLib.idle_add(self.apply_size)
+
+    def apply_size(self):
+        self.resize_pending = False
+        if self.alive:
+            self.reflow(self, self.get_allocation())
+        return False
 
     def reflow(self, _widget, area, force=False):
         compact = area.width < 790
@@ -277,6 +290,7 @@ class Store(Gtk.Window):
     def message(self, message):
         self.status.set_text(message)
         self.status.set_visible(bool(message))
+        self.detail.set_visible(bool(self.current or message))
 
     def lock(self, value, message):
         if not self.alive:
