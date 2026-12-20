@@ -4,41 +4,16 @@ import subprocess as sp
 import sys
 import threading
 from core import (APPS, BY_ID, MAIN, PAL, PYTHON, THEMES, VERSION, available,
-                  current_mode, install, launch, pika_theme, select)
+                  install, launch, pika_theme, select)
 import gi
 gi.require_version('Gtk','3.0')
 gi.require_version('Gdk','3.0')
 from gi.repository import Gdk, GLib, Gtk
 
-def style(mode):
-    css = Gtk.CssProvider()
-    css.load_from_data(('''
-    * {{font-family: Inter, sans-serif; font-size: 14px; color:{ink};}}
-    window, .surface, list, row, textview, text {{background:{paper};}}
-    .sidebar, .sidebar button, .detail {{background:{panel};}}
-    .sidebar {{border-right:1px solid {line};}}
-    .detail {{border-top:1px solid {line};}}
-    .title {{font-size:24px; font-weight:600; letter-spacing:-0.6px;}}
-    .name {{font-size:16px; font-weight:600;}}
-    .small {{font-size:12px; color:{muted};}}
-    .brand {{font-size:13px; font-weight:bold; letter-spacing:2px; color:{accent};}}
-    .muted {{color:{muted};font-size:13px;}}
-    .ready {{color:{mark};font-size:12px;font-weight:bold;}}
-    button,entry,combobox button {{background:{paper};border:1px solid {line};border-radius:4px;
-        min-height:22px;padding:7px 12px;box-shadow:none;text-shadow:none;}}
-    .sidebar button {{border-color:transparent;padding:6px 10px;}}
-    button:hover,.sidebar button:hover,row:hover {{background:{tabs};}}
-    .sidebar button.active, row:selected {{background:{sel};}}
-    button.primary {{background:{accent};border-color:{accent};}}
-    button.primary label {{color:{paper};font-weight:bold;}}
-    button.primary:hover {{background:{mark};}}
-    button:disabled label {{color:{dim};}}
-    row {{border-bottom:1px solid {line};}}
-    entry:focus,button:focus {{border-color:{mark};}}
-    selection {{background:{sel};color:{ink};}}
-    scrollbar slider {{background:{dim};min-width:5px;border-radius:4px;}}
-    ''').format(**PAL[mode]).encode())
-    return css
+from luft import DESKTOP, MATERIALS, MODES, Options, Surface, read, style
+
+GROUPS = ('Alla program', 'Installerade', 'Sparade', 'Kod', 'Kontor', 'Skapa', 'Verktyg')
+
 
 def tag(widget,*names):
     for name in names:
@@ -80,166 +55,329 @@ def async_call(work,done):
     threading.Thread(target=run,daemon=True).start()
 
 class Store(Gtk.Window):
-    def __init__(self,mode=None):
+    def __init__(self, mode=None, options=None):
         super().__init__(title='KLART Programbutik')
-        self.set_default_size(910,685)
+        self.set_default_size(964, 704)
         self.set_position(Gtk.WindowPosition.CENTER)
-        self.override=mode
-        self.mode=mode or current_mode()
-        self.css=style(self.mode)
-        Gtk.StyleContext.add_provider_for_screen(self.get_screen(),self.css,800)
-        self.group='Alla program'
-        self.ready=set()
-        self.current=None
-        self.busy=False
-        root=box(False)
-        self.add(root)
-        rail=add(root,tag(box(),'sidebar'))
-        nav=add(rail,box(space=4,pad=16),True)
-        nav.set_size_request(170,-1)
-        brand=add(nav,label('KLART','brand'))
+        self.options = options or Options()
+        self.override = mode
+        self.desktop = read(DESKTOP)
+        self.mode = self.options.effective(self.desktop, mode)
+        self.css = None
+        self.surface = Surface(self.mode, self.options.material, self.desktop)
+        self.add(self.surface)
+        self.apply_theme()
+        self.group = GROUPS[0]
+        self.ready = set()
+        self.current = None
+        self.busy = False
+        self.compact = False
+        self.alive = True
+
+        root = add(self.surface, box(False), True)
+        self.rail = add(root, tag(box(), 'sidebar'))
+        nav = add(self.rail, box(space=3, pad=18), True)
+        nav.set_size_request(202, -1)
+        brand = add(nav, label('KLART', 'brand'))
+        brand.set_margin_start(14)
         brand.set_margin_top(13)
-        add(nav,label('Programbutik','name')).set_margin_bottom(30)
-        self.buttons={}
-        for g in ('Alla program','Installerade','Kod','Kontor','Skapa','Verktyg'):
-            btn=add(nav,button(g,lambda name=g:self.category(name)))
-            btn.get_child().set_xalign(0)
-            self.buttons[g]=btn
-        add(nav,box(),True)
-        add(nav,label('UTSEENDE','small'))
-        self.combo=add(nav,Gtk.ComboBoxText())
-        for s in ['Följ KLART','Dag','Natt']:
-            self.combo.append_text(s)
-        self.combo.set_active([None,'light','dark'].index(mode))
-        self.combo.connect('changed',self.change_theme)
-        add(nav,label('0.1.0   /   Debian 13','small')).set_margin_top(8)
-        main=add(root,box(),True)
-        head=add(main,box(space=14,pad=22))
-        line=add(head,box(False,10))
-        self.heading=add(line,label('','title'),True)
-        self.count=add(line,label('','small'))
-        searchbar=add(head,box(False,12))
-        add(searchbar,label('Sök','muted'))
-        self.search=add(searchbar,Gtk.Entry(),True)
-        add(searchbar,label('Ctrl + F','small'))
-        self.search.set_placeholder_text('Sök efter program eller uppgift')
-        self.search.connect('changed',lambda *_:self.populate())
-        scroll=add(main,Gtk.ScrolledWindow(),True)
-        scroll.set_policy(Gtk.PolicyType.NEVER,Gtk.PolicyType.AUTOMATIC)
-        scroll.set_min_content_height(145)
-        self.rows=Gtk.ListBox()
-        self.rows.connect('row-selected',self.choose)
-        self.rows.connect('row-activated',self.activate)
-        scroll.add(self.rows)
-        panel=add(main,tag(box(),'detail'))
-        self.detail=add(panel,box(space=9,pad=20))
-        self.title=add(self.detail,label('','name'))
-        self.info=add(self.detail,label('','muted',True))
-        self.origin=add(self.detail,label('','small',True))
-        actions=add(self.detail,box(False,10))
-        self.action=add(actions,button('Installera',self.execute,'primary'))
-        self.extra=add(actions,button('Teman',self.extras))
-        self.refresh=add(actions,button('Uppdatera listan',self.scan))
-        self.status=add(self.detail,label('','small',True))
+        brand.set_margin_bottom(32)
+        self.buttons, self.totals = {}, {}
+        for i, group in enumerate(GROUPS):
+            if i == 3:
+                sub = add(nav, label('KATEGORIER', 'section'))
+                sub.set_margin_start(14)
+                sub.set_margin_top(27)
+                sub.set_margin_bottom(8)
+            btn = add(nav, tag(Gtk.Button(), 'nav'))
+            btn.connect('clicked', lambda _, g=group: self.category(g))
+            line = box(False, 10)
+            btn.add(line)
+            add(line, label(group), True)
+            self.totals[group] = add(line, label('', 'small'))
+            self.buttons[group] = btn
+        add(nav, box(), True)
+        self.refresh = add(nav, button('Uppdatera listan', self.scan, 'subtle'))
+        self.refresh.set_tooltip_text('Kontrollera installerade program igen  ·  F5')
+        self.refresh.get_child().set_xalign(0)
+        self.look = self.look_button()
+        add(nav, self.look)
+        self.look.get_child().set_xalign(0)
+
+        main = add(root, tag(box(), 'sheet'), True)
+        head = add(main, box(False, 14, 23))
+        self.heading = add(head, label('Programbutik', 'title'), True)
+        self.categories = add(head, Gtk.ComboBoxText())
+        for group in GROUPS:
+            self.categories.append_text(group)
+        self.categories.set_active(0)
+        self.categories.connect('changed', self.narrow_group)
+        self.search = add(head, Gtk.Entry())
+        self.search.set_width_chars(23)
+        self.search.set_placeholder_text('Sök program eller uppgift')
+        self.search.get_accessible().set_name('Sök i programbutiken')
+        self.search.set_tooltip_text('Sök  ·  Ctrl + F')
+        self.hint = add(head, label('Ctrl + F', 'small'))
+        self.search.connect('changed', self.query_changed)
+        self.search.connect('activate', lambda *_: self.focus_result())
+        self.small_look = add(head, self.look_button())
+        self.scroll = add(main, Gtk.ScrolledWindow(), True)
+        self.scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        self.scroll.set_min_content_height(110)
+        self.rows = Gtk.ListBox()
+        self.rows.set_activate_on_single_click(False)
+        self.rows.connect('row-selected', self.choose)
+        self.rows.connect('row-activated', self.activate)
+        self.empty = label('', 'muted', True)
+        self.empty.set_justify(Gtk.Justification.CENTER)
+        self.empty.set_halign(Gtk.Align.CENTER)
+        self.rows.set_placeholder(self.empty)
+        self.scroll.add(self.rows)
+
+        panel = add(main, tag(box(), 'detail'))
+        self.detail = add(panel, box(space=8, pad=22))
+        actions = add(self.detail, box(False, 8))
+        self.title = add(actions, label('', 'name'), True)
+        self.pin = add(actions, button('Spara', self.toggle_saved, 'subtle'))
+        self.pin.set_tooltip_text('Lägg till eller ta bort från Sparade  ·  Ctrl + D')
+        self.action = add(actions, button('Installera', self.execute, 'primary'))
+        self.info = add(self.detail, label('', 'muted', True))
+        self.info.set_max_width_chars(84)
+        footer = add(self.detail, box(False, 6))
+        self.origin = add(footer, label('', 'small', True), True)
+        self.extra = add(footer, button('Teman', self.extras, 'subtle'))
+        self.status = add(self.detail, label('', 'small', True))
         self.status.set_no_show_all(True)
-        self.connect('key-press-event',self.key)
+        self.connect('key-press-event', self.key)
+        self.connect('size-allocate', self.reflow)
+        self.connect('destroy', self.teardown)
         self.show_all()
+        self.reflow(self, self.get_allocation(), force=True)
         self.category(self.group)
         self.scan()
-        self.rows.grab_focus()
-        GLib.timeout_add_seconds(30,self.tick)
+        self.timer = GLib.timeout_add_seconds(20, self.tick)
 
-    def key(self,_widget,event):
-        if event.keyval==Gdk.KEY_Escape:
-            self.search.set_text('')
+    def teardown(self, *_):
+        self.alive = False
+        if hasattr(self, 'timer'):
+            GLib.source_remove(self.timer)
+        Gtk.StyleContext.remove_provider_for_screen(self.get_screen(), self.css)
+
+    def reflow(self, _widget, area, force=False):
+        compact = area.width < 790
+        if compact == self.compact and not force:
+            return
+        self.compact = compact
+        for widget in (self.rail, self.heading, self.hint):
+            widget.set_visible(not compact)
+        self.categories.set_visible(compact)
+        self.small_look.set_visible(compact)
+        self.search.set_width_chars(12 if compact else 23)
+        self.search.set_hexpand(compact)
+        self.search.set_placeholder_text('Sök' if compact else 'Sök program eller uppgift')
+
+    def look_button(self):
+        btn = tag(Gtk.Button(label='Utseende'), 'subtle')
+        btn.connect('clicked', self.appearance)
+        return btn
+
+    def appearance(self, widget):
+        pop = Gtk.Popover.new(widget)
+        layout = box(space=9, pad=16)
+        pop.add(layout)
+        add(layout, label('Färgläge', 'name'))
+        self.combo = add(layout, Gtk.ComboBoxText())
+        for title in ('Följ KLART', 'Dag', 'Natt'):
+            self.combo.append_text(title)
+        self.combo.set_active(MODES.index(self.override or self.options.mode))
+        add(layout, label('Bakgrund', 'name')).set_margin_top(8)
+        self.material = add(layout, Gtk.ComboBoxText())
+        for title in ('Luft', 'Mindre genomskinlig', 'Heltäckande'):
+            self.material.append_text(title)
+        self.material.set_active(MATERIALS.index(self.options.material))
+        self.combo.connect('changed', self.change_theme)
+        self.material.connect('changed', self.change_theme)
+        if self.compact:
+            add(layout, button('Uppdatera listan', lambda: (pop.popdown(), self.scan())))
+        pop.connect('closed', lambda w: w.destroy())
+        self.pop = pop
+        pop.show_all()
+        pop.popup()
+
+    def persist(self):
+        try:
+            self.options.save()
+        except OSError:
+            self.message('Kunde inte spara valet på disken.')
+
+    def change_theme(self, widget):
+        if widget is self.combo:
+            self.override = None
+            self.options.mode = MODES[widget.get_active()]
+        else:
+            self.options.material = MATERIALS[widget.get_active()]
+        self.persist()
+        self.tick()
+
+    def apply_theme(self):
+        if self.css:
+            Gtk.StyleContext.remove_provider_for_screen(self.get_screen(), self.css)
+        self.css = style(self.mode, self.options.material)
+        Gtk.StyleContext.add_provider_for_screen(self.get_screen(), self.css, 800)
+
+    def tick(self):
+        self.desktop = read(DESKTOP)
+        mode = self.options.effective(self.desktop, self.override)
+        if mode != self.mode or self.surface.material != self.options.material:
+            self.mode = mode
+            self.apply_theme()
+        self.surface.update_surface(self.mode, self.options.material, self.desktop)
+        return True
+
+    def key(self, _widget, event):
+        ctrl = bool(event.state & Gdk.ModifierType.CONTROL_MASK)
+        k = event.keyval
+        if k == Gdk.KEY_Escape or (ctrl and k == Gdk.KEY_f):
+            if k == Gdk.KEY_Escape:
+                self.search.set_text('')
             self.search.grab_focus()
             return True
-        if event.state & Gdk.ModifierType.CONTROL_MASK and event.keyval==Gdk.KEY_f:
-            self.search.grab_focus()
+        if ctrl and k == Gdk.KEY_d:
+            self.toggle_saved()
+            return True
+        if k == Gdk.KEY_F5:
+            self.scan()
+            return True
+        if k == Gdk.KEY_Down and self.search.has_focus():
+            self.focus_result()
             return True
         return False
 
-    def change_theme(self,widget):
-        self.override=[None,'light','dark'][widget.get_active()]
-        self.tick()
+    def focus_result(self):
+        row = self.rows.get_selected_row()
+        if row:
+            row.grab_focus()
 
-    def tick(self):
-        mode=self.override or current_mode()
-        if mode!=self.mode:
-            Gtk.StyleContext.remove_provider_for_screen(self.get_screen(),self.css)
-            self.mode=mode
-            self.css=style(mode)
-            Gtk.StyleContext.add_provider_for_screen(self.get_screen(),self.css,800)
-        return True
-
-    def scan(self,message=''):
+    def scan(self, message='', installed=None):
         if self.busy:
             return
-        self.lock(True,'Kontrollerar installerade program …')
-        def scanned(ready,error):
-            self.ready=ready or set()
-            self.lock(False,error or message)
+        self.lock(True, 'Kontrollerar installerade program …')
+        def scanned(ready, error):
+            if not self.alive:
+                return
+            self.ready = ready or set()
+            feedback = message
+            if installed:
+                feedback = ('Installerat · '+installed.name if installed.key in self.ready
+                            else message or 'Installationen blev inte klar.')
+            self.lock(False, error or feedback)
             self.populate()
-        async_call(lambda:{a.key for a in APPS if available(a)},scanned)
+        async_call(lambda: {a.key for a in APPS if available(a)}, scanned)
 
-    def lock(self,value,message):
-        self.busy=value
+    def message(self, message):
         self.status.set_text(message)
         self.status.set_visible(bool(message))
+
+    def lock(self, value, message):
+        if not self.alive:
+            return
+        self.busy = value
+        self.message(message)
         self.refresh.set_sensitive(not value)
-        self.action.set_sensitive(not value and bool(self.current and (self.current.packages or self.current.key in self.ready)))
+        self.action.set_sensitive(not value and bool(self.current and
+            (self.current.packages or self.current.key in self.ready)))
         self.extra.set_sensitive(not value)
 
-    def category(self,group):
-        self.group=group
-        for g,b in self.buttons.items():
-            ctx=b.get_style_context()
-            (ctx.add_class if g==group else ctx.remove_class)('active')
-        self.heading.set_text(group)
+    def narrow_group(self, widget):
+        name = widget.get_active_text()
+        if name != self.group and name in GROUPS:
+            self.category(name)
+
+    def category(self, group):
+        self.group = group
+        self.categories.set_active(GROUPS.index(group))
+        self.heading.set_text('Programbutik' if group == GROUPS[0] else group)
+        for g, b in self.buttons.items():
+            ctx = b.get_style_context()
+            (ctx.add_class if g == group else ctx.remove_class)('active')
+        self.populate(reset=True)
+
+    def toggle_saved(self):
+        if not self.current:
+            return
+        self.options.saved.symmetric_difference_update([self.current.key])
+        self.persist()
         self.populate()
 
-    def populate(self):
-        old=self.current
+    def query_changed(self, _widget):
+        self.populate(reset=True)
+
+    def populate(self, reset=False):
+        old = None if reset else self.current
+        selected = self.rows.get_selected_row()
+        focused = selected is not None and selected.has_focus()
         for row in self.rows.get_children():
             row.destroy()
-        filt=self.ready if self.group=='Installerade' else None
-        shown=select('' if self.group in ('Alla program','Installerade') else self.group,self.search.get_text(),filt)
-        self.count.set_text(f'{len(shown)} av {len(APPS)}')
-        target=None
+        filters = {'Installerade': self.ready, 'Sparade': self.options.saved}
+        for g, number in self.totals.items():
+            visible = select(g if g in GROUPS[3:] else '', self.search.get_text(), filters.get(g))
+            number.set_text(str(len(visible)))
+            if g == self.group:
+                shown = visible
+        target = None
         for app in shown:
-            row=Gtk.ListBoxRow()
-            row.app=app
-            h=box(False,12,13)
+            row = Gtk.ListBoxRow()
+            row.app = app
+            h = box(False, 12, 14)
             h.set_margin_start(10)
             h.set_margin_end(10)
-            text=add(h,box(space=4),True)
-            add(text,label(app.name,'name'))
-            add(text,label(app.desc,'muted',True))
-            ready=app.key in self.ready
-            add(h,label('Installerat' if ready else ('Kräver Ollama' if app.key=='studio' else app.group),'ready' if ready else 'small'))
+            text = add(h, box(space=4), True)
+            add(text, label(app.name, 'name'))
+            desc = add(text, label(app.desc, 'muted', True))
+            desc.set_max_width_chars(62)
+            ready = app.key in self.ready
+            note = 'Installerat' if ready else ('Kräver Ollama' if app.key=='studio' else app.group)
+            add(h, label(note, 'ready' if ready else 'small'))
             row.add(h)
             self.rows.add(row)
-            if old==app or target is None:
-                target=row
+            if old == app or target is None:
+                target = row
         self.rows.show_all()
         if target:
             self.rows.select_row(target)
+            if focused:
+                target.grab_focus()
         else:
-            self.choose(self.rows,None)
+            self.choose(self.rows, None)
+        if reset:
+            self.scroll.get_vadjustment().set_value(0)
 
-    def choose(self,_list,row):
-        a=self.current=row.app if row else None
+    def choose(self, _list, row):
+        a = self.current = row.app if row else None
         self.extra.set_visible(bool(a and a.key in ('mail','backup')))
         self.extra.set_label('Visa temafiler' if a and a.key=='mail' else 'Använd tema')
+        self.pin.set_visible(bool(a))
+        self.pin.set_label('Ta bort från sparade' if a and a.key in self.options.saved else 'Spara')
+        self.action.set_visible(bool(a and (a.packages or a.key in self.ready)))
         self.action.set_sensitive(bool(a and not self.busy and (a.packages or a.key in self.ready)))
         self.title.set_text(a.name if a else 'Inga träffar')
         self.info.set_text(a.style if a else 'Prova ett annat sökord eller välj Alla program.')
         self.origin.set_text((a.source+'   ·   '+(' '.join(a.packages) or 'Ollama')+
             (' '+VERSION if a.key=='codium' and a.key not in self.ready else '')) if a else '')
         self.action.set_label(('Öppna' if a.key in self.ready else 'Installera') if a else 'Välj program')
+        if not a:
+            text = 'Inga program matchar sökningen.'
+            if not self.search.get_text().strip():
+                if self.group == 'Sparade':
+                    text = 'Välj Spara vid ett program för att hitta det här.'
+                elif self.group == 'Installerade':
+                    text = 'Inga program från butiken hittades på datorn.'
+            self.empty.set_text(text)
+        self.detail.set_visible(bool(a) or self.status.get_visible())
 
     def activate(self,_list,row):
-        if row.app.key in self.ready and not self.busy:
+        if not self.busy:
+            self.rows.select_row(row)
             self.execute()
 
     def extras(self):
@@ -282,7 +420,8 @@ class Store(Gtk.Window):
         self.lock(True,'Slutför installationen i terminalen och stäng sedan terminalfönstret.')
         def done(_,error):
             self.busy=False
-            self.scan(error or ('Installerat · '+a.name if available(a) else 'Installationen blev inte klar.'))
+            if self.alive:
+                self.scan(error or "", installed=a)
         async_call(lambda:sp.run(['foot','--hold',PYTHON,'-B',MAIN,'--install',a.key],check=True),done)
 
 def main():
@@ -299,7 +438,7 @@ def main():
     elif args.install:
         install(BY_ID[args.install])
     elif args.open:
-        launch(BY_ID[args.open],args.theme or current_mode())
+        launch(BY_ID[args.open],Options().effective(read(DESKTOP), args.theme))
     else:
         if not Gtk.init_check()[0]:
             raise RuntimeError('Öppna programbutiken från skrivbordet i KLART OS.')

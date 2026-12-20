@@ -1,0 +1,35 @@
+* {{font-family: Inter, sans-serif; font-size:14px; color:{ink}; transition:none;}}
+window, dialog, menu, popover, tooltip, textview, textview text {{background:{paper};}}
+viewport, scrolledwindow, list, row, .clear {{background:transparent; border:none;}}
+.sidebar {{background:{rail};border-right:1px solid {edge};}}
+.sheet {{background:{sheet};}}
+.detail {{background:{foot};border-top:1px solid {edge};}}
+.title {{font-size:25px; font-weight:600; letter-spacing:-0.6px;}}
+.name {{font-size:16px; font-weight:600;}}
+.small {{font-size:12px; color:{muted};}}
+.brand {{font-size:14px; font-weight:600; letter-spacing:3px; color:{mark};}}
+.section {{font-size:11px; font-weight:600; letter-spacing:1.6px; color:{muted};}}
+.muted {{color:{muted};font-size:13px;}}
+.ready {{color:{mark};font-size:12px;font-weight:600;}}
+button,entry,combobox button {{background:{field};border:1px solid {edge};border-radius:5px;
+  min-height:22px;padding:7px 12px;box-shadow:none;text-shadow:none;}}
+button label {{font-weight:500;}}
+entry {{padding:8px 13px;caret-color:{ink};}}
+entry placeholder {{color:{muted};}}
+button.subtle, .sidebar button.nav {{background:transparent;border-color:transparent;}}
+button.nav {{border-radius:0;border-left:3px solid transparent;padding:8px 12px;}}
+button.nav label {{font-weight:400;}}
+button:hover,button.subtle:hover,.sidebar button.nav:hover,row:hover {{background:{hover};}}
+.sidebar button.nav.active,row:selected {{background:{pick};border-left:3px solid {accent};}}
+button.nav.active label {{font-weight:600;}}
+button.primary {{background:{accent};border-color:{accent};padding:8px 20px;}}
+button.primary label {{color:{paper};font-weight:600;}}
+button.primary:hover {{background:{mark};}}
+button:disabled {{background:{panel};border-color:{edge};}}
+button:disabled label {{color:{muted};}}
+row {{border-left:3px solid transparent;border-bottom:1px solid {edge};}}
+entry:focus,button:focus,row:focus {{outline:1px solid {mark};outline-offset:-2px;}}
+selection {{background:{sel};color:{ink};}}
+scrollbar, scrollbar trough {{background:transparent;border:0;}}
+scrollbar slider {{background:{dim};min-width:5px;border-radius:4px;}}
+separator {{background:{edge};min-height:1px;}}

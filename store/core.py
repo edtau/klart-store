@@ -72,10 +72,10 @@ def current_mode(prefs=None, now=None):
     return 'light' if day else 'dark'
 
 def select(group='', query='', installed=None):
-    q = query.strip().casefold()
+    words = query.casefold().split()
     return [a for a in APPS if (not group or group==a.group)
             and (installed is None or a.key in installed)
-            and q in ' '.join((a.name,a.desc,a.command,*a.packages)).casefold()]
+            and all(word in ' '.join((a.name,a.desc,a.command,a.group,*a.packages)).casefold() for word in words)]
 
 def available(a):
     if not shutil.which(a.command):

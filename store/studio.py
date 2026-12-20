@@ -1,4 +1,5 @@
 """Small Ollama chat window for KLART OS, with in-memory context."""
+from luft import DESKTOP, Options, Surface, read
 import http.client
 import json
 import os
@@ -49,11 +50,14 @@ def chat(name,history):
 class Studio(Gtk.Window):
     def __init__(self,mode,load=True):
         super().__init__(title='KLART AI-studio')
-        self.css=style(mode)
+        options=Options()
+        self.css=style(mode,options.material)
         Gtk.StyleContext.add_provider_for_screen(self.get_screen(),self.css,800)
         self.set_default_size(740,550)
         root=box(space=15,pad=20)
-        self.add(root)
+        self.surface=Surface(mode,options.material,read(DESKTOP))
+        self.add(self.surface)
+        add(self.surface,root,True)
         row=add(root,box(False,10))
         add(row,label('AI-studio','title'),True)
         self.picker=add(row,Gtk.ComboBoxText())
