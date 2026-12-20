@@ -2,6 +2,10 @@
 
 En fristående programbutik på svenska för KLART OS och Debian 13 på amd64. Den använder GTK 3 och samma färger som [KLART OS](https://github.com/edtau/dev-klart-os/blob/388143bd141a663f594841c06bc4a914153ba58b/desktop/palette.py). Du väljer själv vilka program som hämtas.
 
+[Hämta butiken](https://github.com/edtau/klart-store/raw/main/releases/0.1.0/klart-store_0.1.0-1_amd64.deb) · [Testresultat](https://github.com/edtau/klart-store/actions/runs/50660716644) · [Butiken i nattläge](docs/natt.png) · [AI-studion](docs/studio.png)
+
+![Programbutiken i dagläge](docs/dag.png)
+
 ## 1. Installera
 
 Hämta [Debianpaketet](https://github.com/edtau/klart-store/raw/main/releases/0.1.0/klart-store_0.1.0-1_amd64.deb) och öppna en terminal i nedladdningsmappen.
@@ -22,6 +26,10 @@ Välj **VSCodium** i butiken. Efter installationen kan du öppna **KLART Kod** d
 - JetBrains Mono, dolda filikoner, ingen minikarta och en tunn markering på aktiv flik. Tryck Alt för menyraden.
 - Inställningar och tillägg ligger separat under `$XDG_DATA_HOME/klart-store/editor` eller `~/.local/share/klart-store/editor`. Egna ändringar i inställningsfilen bevaras. Byt då tema manuellt med Ctrl + K följt av Ctrl + T.
 - För att använda färgerna i en befintlig editor kan du [hämta tillägget](https://github.com/edtau/klart-store/raw/main/releases/0.1.0/KLART-Editor.vsix) och välja **Extensions: Install from VSIX** i kommandopaletten.
+
+![KLART Kod i VSCodium med nattläget](docs/editor-dark.png)
+
+[Visa editorn i dagläge](docs/editor-light.png)
 
 ## 3. Apparnas teman
 
