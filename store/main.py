@@ -94,7 +94,8 @@ class Store(Gtk.Window):
         self.busy=False
         root=box(False)
         self.add(root)
-        nav=add(root,tag(box(space=4,pad=16),'sidebar'))
+        rail=add(root,tag(box(),'sidebar'))
+        nav=add(rail,box(space=4,pad=16),True)
         nav.set_size_request(170,-1)
         brand=add(nav,label('KLART','brand'))
         brand.set_margin_top(13)
@@ -117,7 +118,10 @@ class Store(Gtk.Window):
         line=add(head,box(False,10))
         self.heading=add(line,label('','title'),True)
         self.count=add(line,label('','small'))
-        self.search=add(head,Gtk.Entry())
+        searchbar=add(head,box(False,12))
+        add(searchbar,label('Sök','muted'))
+        self.search=add(searchbar,Gtk.Entry(),True)
+        add(searchbar,label('Ctrl + F','small'))
         self.search.set_placeholder_text('Sök efter program eller uppgift')
         self.search.connect('changed',lambda *_:self.populate())
         scroll=add(main,Gtk.ScrolledWindow(),True)
@@ -127,7 +131,8 @@ class Store(Gtk.Window):
         self.rows.connect('row-selected',self.choose)
         self.rows.connect('row-activated',self.activate)
         scroll.add(self.rows)
-        self.detail=add(main,tag(box(space=9,pad=20),'detail'))
+        panel=add(main,tag(box(),'detail'))
+        self.detail=add(panel,box(space=9,pad=20))
         self.title=add(self.detail,label('','name'))
         self.info=add(self.detail,label('','muted',True))
         self.origin=add(self.detail,label('','small',True))
@@ -136,11 +141,12 @@ class Store(Gtk.Window):
         self.extra=add(actions,button('Teman',self.extras))
         self.refresh=add(actions,button('Uppdatera listan',self.scan))
         self.status=add(self.detail,label('','small',True))
+        self.status.set_no_show_all(True)
         self.connect('key-press-event',self.key)
         self.show_all()
         self.category(self.group)
         self.scan()
-        self.search.grab_focus()
+        self.rows.grab_focus()
         GLib.timeout_add_seconds(30,self.tick)
 
     def key(self,_widget,event):
@@ -179,8 +185,9 @@ class Store(Gtk.Window):
     def lock(self,value,message):
         self.busy=value
         self.status.set_text(message)
+        self.status.set_visible(bool(message))
         self.refresh.set_sensitive(not value)
-        self.action.set_sensitive(not value and bool(self.current))
+        self.action.set_sensitive(not value and bool(self.current and (self.current.packages or self.current.key in self.ready)))
         self.extra.set_sensitive(not value)
 
     def category(self,group):
@@ -236,6 +243,7 @@ class Store(Gtk.Window):
             self.execute()
 
     def extras(self):
+        self.status.show()
         try:
             if self.current.key=='mail':
                 sp.Popen(['xdg-open',str(THEMES)])
