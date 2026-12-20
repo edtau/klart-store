@@ -131,7 +131,8 @@ class Store(Gtk.Window):
         self.empty = label('', 'muted', True)
         self.empty.set_justify(Gtk.Justification.CENTER)
         self.empty.set_halign(Gtk.Align.CENTER)
-        self.rows.set_placeholder(self.empty)
+        add(main, self.empty, True)
+        self.empty.set_no_show_all(True)
         self.scroll.add(self.rows)
 
         panel = add(main, tag(box(), 'detail'))
@@ -379,6 +380,8 @@ class Store(Gtk.Window):
         self.origin.set_text((a.source+'   ·   '+(' '.join(a.packages) or 'Ollama')+
             (' '+VERSION if a.key=='codium' and a.key not in self.ready else '')) if a else '')
         self.action.set_label(('Öppna' if a.key in self.ready else 'Installera') if a else 'Välj program')
+        self.scroll.set_visible(bool(a))
+        self.empty.set_visible(not a)
         if not a:
             text = 'Inga program matchar sökningen.'
             if not self.search.get_text().strip():
