@@ -5,5 +5,5 @@ GenericName=Programbutik
 Comment=Hämta och öppna program med KLART-tema
 Exec=klart-store
 Terminal=false
-Categories=System;PackageManager;
+Categories=Settings;PackageManager;
 Keywords=Program;Butik;Installera;Kod;VSCodium;KLART;

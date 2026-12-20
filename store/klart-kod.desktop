@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=KLART Kod
+Comment=VSCodium med KLART Dag och Natt
+TryExec=codium
+Exec=klart-store --open codium
+Terminal=false
+Categories=Development;IDE;
+Keywords=VSCodium;VS Code;Editor;Programmering;

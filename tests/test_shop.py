@@ -28,6 +28,11 @@ class Tests(unittest.TestCase):
             self.assertEqual(steps[0],['sudo','/usr/bin/apt-get','update'])
         self.assertEqual(core.steps(BY_ID['backup'])[-1][0:3],['flatpak','install','--user'])
         self.assertRaises(ValueError,core.steps,BY_ID['codium'])
+    def test_swedish(self):
+        for mode in core.PAL:
+            settings=json.loads(core.settings(mode))
+            self.assertEqual(set(settings['editor.unicodeHighlight.allowedCharacters']),set('åäöÅÄÖ'))
+            self.assertNotIn('editor.unicodeHighlight.invisibleCharacters',settings)
     def test_hash_rejection(self):
         import io
         with patch.object(core.urllib.request,'urlopen') as get,patch.object(core.sp,'run') as run:

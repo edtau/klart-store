@@ -8,7 +8,6 @@ from pathlib import Path
 import re
 import shutil
 import subprocess as sp
-import sys
 import tempfile
 import urllib.request
 
@@ -151,6 +150,8 @@ def settings(mode):
         'workbench.preferredLightColorTheme':'KLART Dag',
         'workbench.iconTheme':None,'workbench.startupEditor':'none',
         'workbench.activityBar.location':'top','workbench.editor.showIcons':False,
+        'editor.unicodeHighlight.allowedCharacters':{ch:True for ch in 'ÅÄÖåäö'},
+        'workbench.layoutControl.enabled':False,'window.commandCenter':False,
         'editor.fontFamily':"'JetBrains Mono', monospace",'editor.fontSize':14,
         'editor.lineHeight':23,'editor.minimap.enabled':False,
         'editor.renderWhitespace':'selection','editor.bracketPairColorization.enabled':False,

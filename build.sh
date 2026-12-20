@@ -10,7 +10,7 @@ mkdir -p "$stage/DEBIAN" "$base" "$stage/usr/bin" "$stage/usr/share/applications
 cp store/*.py "$base/"
 cp -r store/themes "$base/"
 install -m 755 store/klart-store "$stage/usr/bin/"
-install -m 644 store/klart-store.desktop "$stage/usr/share/applications/"
+install -m 644 store/*.desktop "$stage/usr/share/applications/"
 cat > "$stage/DEBIAN/control" <<'EOF'
 Package: klart-store
 Version: 0.1.0-1

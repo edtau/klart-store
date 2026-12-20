@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=KLART AI-studio
+Comment=Samtal med lokala modeller
+TryExec=ollama
+Exec=klart-store --open studio
+Terminal=false
+Categories=Utility;
+Keywords=AI;Ollama;Modeller;
