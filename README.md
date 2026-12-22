@@ -1,3 +1,5 @@
+> **Arkiverat 22 december 2026.** Butiken finns nu i KLART OS själv: **Program** i Utforskaren, med kategorier, installation och borttagning i fönstret och KLART:s utseende för programmen. Se [edtau/dev-klart-os](https://github.com/edtau/dev-klart-os) (`desktop/catalog.py`, `desktop/programspage.py`, `desktop/storethemes.py`). Det här förrådet tar inte emot ändringar.
+
 # KLART Programbutik 0.2.0
 
 En fristående programbutik på svenska för KLART OS och Debian 13 på amd64. Den använder GTK 3 och samma färger som [KLART OS](https://github.com/edtau/dev-klart-os/blob/388143bd141a663f594841c06bc4a914153ba58b/desktop/palette.py). Du väljer själv vilka program som hämtas.
